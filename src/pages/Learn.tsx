@@ -56,7 +56,7 @@ export function Learn() {
                       </>
                     );
                     return l.ready ? (
-                      <Link key={l.id} to={`/learn/${l.id}`} className="lesson-card ready">{body}</Link>
+                      <Link key={l.id} to={l.path ?? `/learn/${l.id}`} className="lesson-card ready">{body}</Link>
                     ) : (
                       <div key={l.id} className="lesson-card" aria-disabled>{body}</div>
                     );
@@ -93,6 +93,7 @@ export function Lesson() {
   const preset = TUNING_PRESETS.find((p) => p.id === presetId) ?? TUNING_PRESETS[0];
 
   if (!lesson?.ready) return <Navigate to="/learn" replace />;
+  if (lesson.path) return <Navigate to={lesson.path} replace />;
 
   return (
     <div className="page" style={{ maxWidth: 1040 }}>

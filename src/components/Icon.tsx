@@ -17,6 +17,14 @@ const STROKE: Record<string, ReactNode> = {
       <path d="M22 5h-6a4 4 0 0 0-4 4v11a3 3 0 0 1 3-3h7z" />
     </>
   ),
+  rhythm: (
+    <>
+      <path d="M7 17V6h10v11" />
+      <ellipse cx="4.8" cy="17.2" rx="2.4" ry="1.8" />
+      <ellipse cx="14.8" cy="17.2" rx="2.4" ry="1.8" />
+      <path d="M7 9.5h10" />
+    </>
+  ),
   tuner: (
     <>
       <path d="M4 18a8 8 0 1 1 16 0" />

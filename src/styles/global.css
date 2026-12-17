@@ -429,3 +429,64 @@ button.fb-cell:disabled { cursor: default; }
 @media (max-width: 860px) {
   .mode-row { grid-template-columns: 1fr; }
 }
+
+/* ── 리듬 읽기 게임 (v0.5) ─────────────────────────────── */
+.rhythm-levels { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.rhythm-level { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 12px 6px 6px; border-radius: 14px; border: 1px solid var(--hairline); background: var(--surface-2); color: var(--text-2); font-size: 14px; font-weight: 600; text-align: left; cursor: pointer; transition: background 0.2s, border-color 0.2s; }
+.rhythm-level:hover { background: var(--surface-3); }
+.rhythm-level .n { width: 30px; height: 30px; border-radius: 15px; display: grid; place-items: center; flex: none; background: var(--surface-4); font-variant-numeric: tabular-nums; }
+.rhythm-level .name { flex: 1; min-width: 0; line-height: 1.25; }
+.rhythm-level .score { font-size: 12px; font-family: var(--mono); color: var(--text-3); }
+.rhythm-level .score.pass { color: var(--green); }
+.rhythm-level[aria-pressed='true'] { background: var(--accent-surface); border-color: var(--accent); color: var(--text); }
+.rhythm-level[aria-pressed='true'] .n { background: var(--accent); color: #000; }
+.rhythm-examples { display: flex; flex-wrap: wrap; gap: 12px; }
+.rhythm-examples figure { margin: 0; padding: 10px 12px 12px; border-radius: 16px; background: var(--surface-2); display: flex; flex-direction: column; align-items: center; gap: 2px; max-width: 190px; }
+.rhythm-examples figcaption { font-size: 12px; line-height: 1.4; color: var(--text-3); text-align: center; }
+.rhythm-staff { min-width: 0; }
+.rhythm-staff svg { display: block; }
+.rhythm-pad { min-height: 132px; border-radius: 22px; border: 1px solid var(--hairline); background: var(--surface-2); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 16px; text-align: center; cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: background 0.15s, border-color 0.15s; }
+.rhythm-pad strong { font-size: 34px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; }
+.rhythm-pad span { font-size: 14px; color: var(--text-3); }
+.rhythm-pad.live { border-color: var(--accent-line); }
+.rhythm-pad.live:active { background: var(--surface-3); }
+.rhythm-pad.live strong { animation: pop 0.18s var(--ease); }
+.rhythm-pad.count strong { font-size: 52px; color: var(--accent-text); font-variant-numeric: tabular-nums; }
+.rhythm-pad.perfect strong, .rhythm-pad strong.pass { color: var(--green); }
+.rhythm-pad.early strong, .rhythm-pad.late strong { color: var(--accent-text); }
+.rhythm-pad.miss strong { color: var(--red); }
+.rhythm-result { display: flex; flex-direction: column; gap: 12px; padding-top: 16px; border-top: 1px solid var(--hairline); }
+.chip.good { background: rgba(48, 209, 88, 0.16); color: var(--green); }
+.chip.warn { background: var(--accent-soft); color: var(--accent-text); }
+.chip.bad { background: rgba(255, 105, 97, 0.14); color: var(--red); }
+
+/* ── 타브 분석 보기 (v0.5) ─────────────────────────────── */
+.insight { gap: 18px; }
+.insight-head-side { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.insight-box { display: inline-flex; align-items: baseline; gap: 8px; padding: 6px 12px; border-radius: 12px; background: var(--accent-soft); color: var(--accent-text); font-size: 15px; }
+.insight-box .mono { font-size: 13px; color: var(--text-2); }
+.neck-map { min-width: 0; border-radius: 14px; background: #1b140f; padding: 6px 0 2px; }
+.neck-map svg { display: block; }
+.insight-now { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+.insight-now > div { display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border-radius: 14px; background: var(--surface-2); min-width: 0; }
+.insight-now small { font-size: 12px; color: var(--text-3); }
+.insight-now b { font-size: 17px; letter-spacing: -0.01em; }
+.insight-now b.note { color: var(--accent-text); font-size: 20px; line-height: 1.1; }
+.insight-board .fb-cell { height: 44px; }
+.insight-board .fb-dot { width: 34px; height: 34px; border-radius: 17px; font-size: 13px; }
+.fb-dot.now { animation: pop 0.2s var(--ease), now-ring 1.2s ease-in-out 0.2s infinite; box-shadow: 0 0 0 4px rgba(255, 159, 10, 0.3); }
+@keyframes now-ring { 50% { box-shadow: 0 0 0 8px rgba(255, 159, 10, 0.12); } }
+.insight-tones { display: flex; flex-wrap: wrap; gap: 6px; }
+.insight-tones span { display: flex; flex-direction: column; align-items: center; min-width: 46px; padding: 6px 8px 5px; border-radius: 10px; background: var(--surface-2); border: 1.5px solid transparent; transition: background 0.15s, border-color 0.15s; }
+.insight-tones span b { font-size: 15px; }
+.insight-tones span small { font-size: 11px; color: var(--text-3); }
+.insight-tones span.root b { color: var(--accent-text); }
+.insight-tones span.on { background: var(--text); border-color: var(--accent); }
+.insight-tones span.on b { color: #000; }
+.insight-tones span.on small { color: rgba(0, 0, 0, 0.6); }
+.insight-explain { display: flex; flex-direction: column; gap: 6px; }
+.insight-explain p { margin: 0; font-size: 15px; line-height: 1.65; color: var(--text-2); }
+.insight-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding-top: 14px; border-top: 1px solid var(--hairline); }
+.insight-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.insight-pick .select { min-height: 36px; width: auto; }
+@media (prefers-reduced-motion: reduce) { .fb-dot.now { animation: none; } }

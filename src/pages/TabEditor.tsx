@@ -24,6 +24,8 @@ import {
 } from '../features/tab/model';
 import { TabStaff, type Cursor } from '../features/tab/TabStaff';
 import { TabPlayer } from '../features/tab/synth';
+import { TabInsight } from '../features/tab/TabInsight';
+import { parseKey, segmentAt } from '../lib/theory';
 import { useLickAutosave } from '../features/tab/useLickAutosave';
 import { SourceLoop } from '../features/licks/SourceLoop';
 import { DraftFromAudio } from '../features/tab/DraftFromAudio';
@@ -287,6 +289,22 @@ function Editor({ lickId }: { lickId: string }) {
   const current = tab ? getNote(tab, cursor.m, cursor.s, cursor.str) : null;
   const tuningPreset = useMemo(() => TUNING_PRESETS.find((t) => t.label === tab?.tuningLabel)?.id ?? 'custom', [tab?.tuningLabel]);
 
+  // ── 분석 보기: 곡의 키(스케일 짐작에), 원곡 구간의 코드 ──
+  const analysis = analysisQ.data ?? null;
+  const keyHint = useMemo(() => {
+    if (analysis?.key) return { tonic: analysis.key.tonic, mode: analysis.key.mode };
+    const k = parseKey(song?.musicalKey);
+    return k ? { tonic: k.tonic, mode: k.mode } : null;
+  }, [analysis, song?.musicalKey]);
+  const sourceStart = lick?.source?.start ?? null;
+  const chordAt = useMemo(() => {
+    if (sourceStart === null || !analysis?.chords.length) return undefined;
+    return (t: number) => {
+      const i = segmentAt(analysis.chords, sourceStart + t);
+      return i >= 0 ? analysis.chords[i].label : null;
+    };
+  }, [analysis, sourceStart]);
+
   if (lickQ.loading && !lick) return <div className="page"><p className="muted">불러오는 중…</p></div>;
   if (!lick || !tab) {
     return (
@@ -481,6 +499,16 @@ function Editor({ lickId }: { lickId: string }) {
           </label>
         </div>
       </section>
+
+      <TabInsight
+        tab={tab}
+        pos={playing && playPos ? playPos : cursor}
+        playing={playing}
+        hint={keyHint}
+        chosen={lick.scale ?? null}
+        onChoose={(scale) => update((l) => ({ ...l, scale }))}
+        chordAt={chordAt}
+      />
 
       <div className="row">
         <section className="card" aria-label="태그와 메모" style={{ flex: '2 1 420px' }}>

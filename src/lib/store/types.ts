@@ -1,4 +1,5 @@
 import type { SrsState } from '../../features/licks/srs';
+import type { ScaleChoice } from '../../features/tab/insight';
 import type { TabData } from '../../features/tab/model';
 
 export interface Song {
@@ -81,6 +82,8 @@ export interface Lick {
   updatedAt: string;
   /** 커리큘럼 연습에서 추가한 릭이면 어느 레슨의 어떤 패턴인지 (같은 패턴을 두 번 넣지 않도록). DB에서는 data(jsonb) 안 */
   origin?: { lessonId: string; key: string } | null;
+  /** 분석 보기에서 직접 고른 스케일 (없으면 타브의 음으로 짐작). DB에서는 data(jsonb) 안 */
+  scale?: ScaleChoice | null;
 }
 
 /** 이론 커리큘럼 퀴즈 한 판의 결과 */

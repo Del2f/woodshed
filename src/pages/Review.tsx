@@ -8,9 +8,16 @@ import type { Lick } from '../lib/store/types';
 import { TabStaff } from '../features/tab/TabStaff';
 import { measureStarts } from '../features/tab/model';
 import { TabPlayer } from '../features/tab/synth';
+import { TabInsight } from '../features/tab/TabInsight';
+import { parseKey, segmentAt } from '../lib/theory';
 import { SourceLoop } from '../features/licks/SourceLoop';
 import { bestBpm, dueLicks } from '../features/licks/licks';
 import { dueLabel, RATINGS, schedule, type Rating } from '../features/licks/srs';
+
+const keyOf = (name: string | null | undefined) => {
+  const k = parseKey(name);
+  return k ? { tonic: k.tonic, mode: k.mode } : null;
+};
 
 /** 오늘 복습할 릭을 하나씩: 듣고 → 쳐 보고 → 얼마나 기억났는지 고르면 다음 복습일이 정해진다 */
 export function Review() {
@@ -125,6 +132,7 @@ export function Review() {
   }
 
   const best = bestBpm(lick);
+  const analysis = analysisQ.data ?? null;
 
   return (
     <div className="page" style={{ gap: 20 }}>
@@ -163,6 +171,23 @@ export function Review() {
         </div>
         <TabStaff tab={lick.tab} playing={pos} compact={false} onCellClick={() => undefined} />
       </section>
+
+      <TabInsight
+        key={lick.id}
+        tab={lick.tab}
+        pos={pos}
+        playing={playing}
+        hint={analysis?.key ? { tonic: analysis.key.tonic, mode: analysis.key.mode } : keyOf(song?.musicalKey)}
+        chosen={lick.scale ?? null}
+        chordAt={
+          lick.source && analysis?.chords.length
+            ? (t) => {
+                const i = segmentAt(analysis.chords, lick.source!.start + t);
+                return i >= 0 ? analysis.chords[i].label : null;
+              }
+            : undefined
+        }
+      />
 
       <section className="card" aria-label="평가" style={{ gap: 16 }}>
         <div className="card-head" style={{ alignItems: 'center' }}>
