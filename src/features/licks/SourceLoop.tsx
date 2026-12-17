@@ -16,6 +16,7 @@ type Track = 'original' | 'guitar';
 export function SourceLoop({ lick, song, analysis }: { lick: Lick; song: Song; analysis: SongAnalysis | null }) {
   const src = lick.source!;
   const audio = useRef<HTMLAudioElement | null>(null);
+  const resume = useRef({ time: src.start, playing: false });
   const raf = useRef(0);
   const [track, setTrack] = useState<Track>('original');
   const [urls, setUrls] = useState<Partial<Record<Track, string>>>({});
@@ -50,17 +51,24 @@ export function SourceLoop({ lick, song, analysis }: { lick: Lick; song: Song; a
   useEffect(() => {
     const url = urls[track];
     if (!url) return;
-    const prev = audio.current;
-    const at = prev ? prev.currentTime : src.start;
-    const wasPlaying = prev ? !prev.paused : false;
-    prev?.pause();
+    const { time: at, playing: wasPlaying } = resume.current;
     const a = new Audio(url);
     a.preservesPitch = true;
     a.playbackRate = speed;
     a.currentTime = at >= src.start && at < src.end ? at : src.start;
     audio.current = a;
-    if (wasPlaying) a.play().catch(() => setPlaying(false));
-    return () => a.pause();
+    a.onplay = () => setPlaying(true);
+    a.onpause = a.onerror = () => setPlaying(false);
+    if (wasPlaying) a.play().catch(() => {
+      if (audio.current === a) setPlaying(false);
+    });
+    return () => {
+      // cleanup은 다음 트랙의 effect보다 먼저 실행된다.
+      resume.current = { time: a.currentTime, playing: !a.paused };
+      a.onplay = a.onpause = a.onerror = null;
+      a.pause();
+      audio.current = null;
+    };
   }, [urls, track, src.start, src.end]);
 
   useEffect(() => {
@@ -87,11 +95,11 @@ export function SourceLoop({ lick, song, analysis }: { lick: Lick; song: Song; a
     if (!a) return;
     if (a.paused) {
       if (a.currentTime < src.start || a.currentTime >= src.end) a.currentTime = src.start;
-      await a.play();
-      setPlaying(true);
+      await a.play().catch(() => {
+        if (audio.current === a) setPlaying(false);
+      });
     } else {
       a.pause();
-      setPlaying(false);
     }
   };
 

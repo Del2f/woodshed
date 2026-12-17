@@ -25,6 +25,9 @@ export function Review() {
   const [index, setIndex] = useState(0);
   const [done, setDone] = useState<{ title: string; next: string }[]>([]);
   const [bpm, setBpm] = useState('');
+  const submitting = useRef(false);
+  const [saving, setSaving] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
 
   const lick = queue?.[index] ?? null;
   const song = lick?.songId ? songsQ.data?.find((s) => s.id === lick.songId) ?? null : null;
@@ -69,8 +72,11 @@ export function Review() {
     });
   };
 
-  const rate_ = async (r: Rating) => {
-    if (!lick) return;
+  const submitRating = async (r: Rating) => {
+    if (!lick || submitting.current) return;
+    submitting.current = true;
+    setSaving(true);
+    setSaveFailed(false);
     const now = new Date();
     const played = Math.round(Number(bpm));
     const next: Lick = {
@@ -79,10 +85,17 @@ export function Review() {
       bpmLog: played >= 30 && played <= 400 ? [...lick.bpmLog, { at: now.toISOString(), bpm: played }] : lick.bpmLog,
       updatedAt: now.toISOString(),
     };
-    await store.upsertLick(next);
-    setDone((d) => [...d, { title: lick.title, next: dueLabel(next.srs, now) }]);
-    setIndex((i) => i + 1);
-    bump();
+    try {
+      await store.upsertLick(next);
+      setDone((d) => [...d, { title: lick.title, next: dueLabel(next.srs, now) }]);
+      setIndex(index + 1);
+      bump();
+    } catch {
+      setSaveFailed(true);
+    } finally {
+      submitting.current = false;
+      setSaving(false);
+    }
   };
 
   if (!queue) return <div className="page"><p className="muted">불러오는 중…</p></div>;
@@ -156,12 +169,23 @@ export function Review() {
           <h2 className="title-s">얼마나 기억났나요?</h2>
           <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14 }}>
             오늘 친 BPM
-            <input className="input" type="number" min={30} max={400} placeholder={String(lick.tab.bpm)} value={bpm} onChange={(e) => setBpm(e.target.value)} style={{ width: 96, minHeight: 36 }} />
+            <input className="input" type="number" min={30} max={400} disabled={saving} placeholder={String(lick.tab.bpm)} value={bpm} onChange={(e) => setBpm(e.target.value)} style={{ width: 96, minHeight: 36 }} />
           </label>
         </div>
+        {saveFailed && <span role="alert">평가를 저장하지 못했어요. 연결을 확인하고 다시 선택해 주세요.</span>}
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           {RATINGS.map((r) => (
-            <button key={r.value} type="button" className="rating-btn" onClick={() => rate_(r.value)} style={r.value === 'again' ? { color: 'var(--red)' } : undefined}>
+            <button
+              key={r.value}
+              type="button"
+              className="rating-btn"
+              disabled={saving}
+              onClick={(event) => {
+                // 로컬 저장이 더블클릭 사이에 끝나도 두 번째 클릭으로 다음 릭을 평가하지 않는다.
+                if (event.detail <= 1 || saveFailed) void submitRating(r.value);
+              }}
+              style={r.value === 'again' ? { color: 'var(--red)' } : undefined}
+            >
               {r.label}
               <small>{r.hint}</small>
             </button>

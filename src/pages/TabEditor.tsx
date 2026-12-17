@@ -24,6 +24,7 @@ import {
 } from '../features/tab/model';
 import { TabStaff, type Cursor } from '../features/tab/TabStaff';
 import { TabPlayer } from '../features/tab/synth';
+import { useLickAutosave } from '../features/tab/useLickAutosave';
 import { SourceLoop } from '../features/licks/SourceLoop';
 import { DraftFromAudio } from '../features/tab/DraftFromAudio';
 import { SUGGESTED_TAGS } from '../features/licks/licks';
@@ -43,12 +44,16 @@ const TECHS: { tech: Tech; key: string; label: string }[] = [
 ];
 const KEY_TECH: Record<string, Tech> = { h: 'h', p: 'p', '/': 'slideUp', '\\': 'slideDown', b: 'bend', v: 'vibrato', '~': 'vibrato', x: 'mute', n: 'harmonic', t: 'tap' };
 
-type SaveState = 'saved' | 'saving' | 'error';
-
 export function TabEditor() {
   const { lickId = '' } = useParams();
+  const { session } = useStore();
+  return <Editor key={`${session?.user.id ?? 'local'}:${lickId}`} lickId={lickId} />;
+}
+
+function Editor({ lickId }: { lickId: string }) {
   const navigate = useNavigate();
   const { store } = useStore();
+  const { status: save, schedule, remove, flush } = useLickAutosave(lickId);
   const lickQ = useAsync(() => store.getLick(lickId), [store, lickId]);
   const songsQ = useAsync(() => store.listSongs(), [store]);
 
@@ -67,14 +72,22 @@ export function TabEditor() {
   const lickRef = useRef(lick);
   lickRef.current = lick;
   const tab = lick?.tab ?? null;
-  const update = useCallback((fn: (l: Lick) => Lick) => setLick((l) => (l ? { ...fn(l), updatedAt: new Date().toISOString() } : l)), []);
-  const replaceTab = useCallback((next: TabData) => {
+  const update = useCallback((fn: (l: Lick) => Lick) => {
     const l = lickRef.current;
     if (!l) return;
-    const updated = { ...l, tab: next, updatedAt: new Date().toISOString() };
+    const updated = { ...fn(l), updatedAt: new Date().toISOString() };
     lickRef.current = updated;
     setLick(updated);
-  }, []);
+    schedule(updated);
+  }, [schedule]);
+  const replaceTab = useCallback((next: TabData) => {
+    // 마디 삭제·실행 취소·튜닝 변경과 같은 렌더에서 커서 범위도 맞춘다.
+    setCursor((c) => {
+      const m = Math.min(c.m, next.measures.length - 1);
+      return { m, s: Math.min(c.s, next.measures[m].grid - 1), str: Math.min(c.str, next.tuning.length - 1) };
+    });
+    update((l) => ({ ...l, tab: next }));
+  }, [update]);
   const commit = useCallback(
     (next: TabData) => {
       const l = lickRef.current;
@@ -101,34 +114,7 @@ export function TabEditor() {
     replaceTab(next);
   }, [replaceTab]);
 
-  // ── 자동 저장 ──
-  const [save, setSave] = useState<SaveState>('saved');
-  const loaded = useRef<string | null>(null);
-  useEffect(() => {
-    if (!lick) return;
-    if (loaded.current !== lick.id) {
-      loaded.current = lick.id; // 처음 불러온 것은 저장하지 않음
-      return;
-    }
-    setSave('saving');
-    const t = setTimeout(() => {
-      store.upsertLick(lick).then(
-        () => setSave('saved'),
-        () => setSave('error'),
-      );
-    }, 600);
-    return () => clearTimeout(t);
-  }, [lick, store]);
-
   // ── 커서 ──
-  useEffect(() => {
-    if (!tab) return;
-    setCursor((c) => ({
-      m: Math.min(c.m, tab.measures.length - 1),
-      s: Math.min(c.s, tab.measures[Math.min(c.m, tab.measures.length - 1)].grid - 1),
-      str: Math.min(c.str, tab.tuning.length - 1),
-    }));
-  }, [tab?.measures.length, tab?.tuning.length, tab]);
   const digit = useRef<{ key: string; value: number; at: number } | null>(null);
 
   // ── 재생 ──
@@ -339,6 +325,7 @@ export function TabEditor() {
           <span className="muted" style={{ fontSize: 13 }} role="status">
             {save === 'saving' ? '저장 중…' : save === 'error' ? '저장하지 못했어요 — 연결을 확인해 주세요' : '자동 저장됨'}
             {song ? ` · ${song.title}에서` : ' · 직접 적은 릭'}
+            {save === 'error' && <button type="button" className="btn sm" onClick={flush}>다시 저장</button>}
           </span>
         </div>
         <div className="chips" style={{ alignItems: 'center', gap: 8 }}>
@@ -362,8 +349,8 @@ export function TabEditor() {
             onClick={async () => {
               if (!confirm(`‘${lick.title}’ 릭을 지울까요?`)) return;
               stop();
-              await store.deleteLick(lick.id);
-              navigate('/licks');
+              if (await remove()) navigate('/licks');
+              else alert('릭을 삭제하지 못했어요. 다시 시도해 주세요.');
             }}
           >
             삭제

@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js';
 import { LocalStore } from './localStore';
 import { SupabaseStore } from './supabaseStore';
@@ -52,6 +52,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   // 같은 사용자라면 store 인스턴스를 유지해야 화면들이 불필요하게 다시 불러오지 않는다
   const userId = session?.user.id ?? null;
   const store = useMemo<DataStore>(() => (userId && supabase ? new SupabaseStore(supabase) : localStore), [userId]);
+  const bump = useCallback(() => setVersion((v) => v + 1), []);
 
   const value = useMemo<StoreContextValue>(
     () => ({
@@ -60,10 +61,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       session,
       ready,
       version,
-      bump: () => setVersion((v) => v + 1),
+      bump,
       localStore,
     }),
-    [store, session, ready, version],
+    [store, session, ready, version, bump],
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;

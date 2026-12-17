@@ -7,6 +7,7 @@ import { useMusicFolder } from '../lib/useMusicFolder';
 import { displayFileName, filePickerSupported, pickAudioFiles, rememberSessionFile } from '../lib/audioFolder';
 import { formatDuration, formatTime, keyLabel, practiceStreak, weekBuckets } from '../lib/format';
 import { newSong, relativeDay, tileColor } from '../lib/songs';
+import { practiceHistory } from '../lib/practiceHistory';
 import type { Lick, Song } from '../lib/store/types';
 import { dueLicks } from '../features/licks/licks';
 import { dueLabel } from '../features/licks/srs';
@@ -16,8 +17,7 @@ const DAYS = ['월', '화', '수', '목', '금', '토', '일'];
 export function Library() {
   const { store, version, bump } = useStore();
   const songsQ = useAsync(() => store.listSongs(), [store, version]);
-  const since = useMemo(() => new Date(Date.now() - 60 * 86_400_000).toISOString(), []);
-  const sessionsQ = useAsync(() => store.listSessionsSince(since), [store, version, since]);
+  const sessionsQ = useAsync(() => practiceHistory(store, new Date()), [store, version]);
   const licksQ = useAsync(() => store.listLicks(), [store, version]);
   const folder = useMusicFolder();
   const [query, setQuery] = useState('');

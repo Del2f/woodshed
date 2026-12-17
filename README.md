@@ -143,8 +143,11 @@ cd engine
 npm install
 npm run dev      # http://localhost:5173
 npm test         # 단위 테스트 (Vitest)
+npm run test:browser  # Chrome에서 연습 흐름 회귀 테스트 (Playwright)
 npm run build    # 타입 검사 + dist/ 생성
 ```
+
+브라우저 테스트는 Node.js 22와 설치된 Chrome을 권장합니다. 임시 프로필에서 별도 빌드와 테스트용 음원을 사용합니다. 실제 마이크나 Supabase 계정은 필요 없습니다.
 
 Supabase를 연결하지 않아도 바로 쓸 수 있습니다. 이때는 **로컬 모드**라서 브라우저 사이트 데이터를 지우면 기록이 사라질 수 있습니다.
 
