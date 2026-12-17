@@ -155,6 +155,10 @@ export class SupabaseStore implements DataStore {
     check(await this.sb.from('songs').upsert(songToRow(song)));
   }
 
+  async updateSong(song: Song): Promise<void> {
+    check(await this.sb.from('songs').update(songToRow(song)).eq('id', song.id));
+  }
+
   async deleteSong(id: string): Promise<void> {
     check(await this.sb.from('songs').delete().eq('id', id));
   }
@@ -216,9 +220,16 @@ export class SupabaseStore implements DataStore {
     check(await this.sb.from('practice_sessions').upsert(sessionToRow(session)));
   }
 
-  async listSessionsSince(iso: string): Promise<PracticeSession[]> {
-    const rows = check<SessionRow[]>(await this.sb.from('practice_sessions').select('*').gte('started_at', iso));
-    return rows.map(sessionFromRow);
+  async listSessionsSince(iso: string, before?: string): Promise<PracticeSession[]> {
+    const pageSize = 1000;
+    const sessions: PracticeSession[] = [];
+    for (let offset = 0; ; offset += pageSize) {
+      let query = this.sb.from('practice_sessions').select('*').gte('started_at', iso);
+      if (before) query = query.lt('started_at', before);
+      const rows = check<SessionRow[]>(await query.order('id').range(offset, offset + pageSize - 1));
+      sessions.push(...rows.map(sessionFromRow));
+      if (rows.length < pageSize) return sessions;
+    }
   }
 
   async exportAll(): Promise<BackupFile> {

@@ -121,6 +121,8 @@ export interface DataStore {
   listSongs(): Promise<Song[]>;
   getSong(id: string): Promise<Song | null>;
   upsertSong(song: Song): Promise<void>;
+  /** 플레이어에서 늦게 도착한 변경으로 삭제한 곡을 다시 만들지 않는다. */
+  updateSong(song: Song): Promise<void>;
   deleteSong(id: string): Promise<void>;
   listLoops(songId: string): Promise<LoopSection[]>;
   upsertLoop(loop: LoopSection): Promise<void>;
@@ -135,7 +137,7 @@ export interface DataStore {
   /** 최근 것부터 */
   listQuizResults(lessonId: string): Promise<QuizResult[]>;
   addSession(session: PracticeSession): Promise<void>;
-  listSessionsSince(iso: string): Promise<PracticeSession[]>;
+  listSessionsSince(iso: string, before?: string): Promise<PracticeSession[]>;
   exportAll(): Promise<BackupFile>;
   importAll(backup: BackupFile): Promise<void>;
 }

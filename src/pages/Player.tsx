@@ -257,28 +257,32 @@ export function Player() {
   storeRef.current = store;
   songRef.current = song;
   const practice = useRef({ startedAt: null as string | null, playStart: 0, accum: 0 });
+  const deleting = useRef(false);
+  const pendingSession = useRef(Promise.resolve());
 
   const flushPractice = useCallback(async () => {
+    if (deleting.current) return;
     const p = practice.current;
     if (p.playStart) {
       p.accum += (performance.now() - p.playStart) / 1000;
       p.playStart = wsRef.current?.isPlaying() ? performance.now() : 0;
     }
     const s = songRef.current;
-    if (p.accum < MIN_SESSION || !p.startedAt || !s) return;
+    if (p.accum < MIN_SESSION || !p.startedAt || !s) return pendingSession.current;
     const session = { id: uid(), songId: s.id, startedAt: p.startedAt, durationSec: Math.round(p.accum) };
     p.accum = 0;
     p.startedAt = p.playStart ? new Date().toISOString() : null;
     const updated: Song = { ...s, lastPracticedAt: new Date().toISOString(), lastLoopId: activeLoopIdRef.current ?? s.lastLoopId };
     songRef.current = updated;
     setSong(updated);
-    try {
-      await storeRef.current.addSession(session);
-      await storeRef.current.upsertSong(updated);
-    } catch (e) {
-      console.error('연습 기록 저장 실패', e);
-    }
-  }, []);
+    const target = storeRef.current;
+    pendingSession.current = pendingSession.current.then(async () => {
+      await target.addSession(session);
+      await target.updateSong(updated);
+      bump();
+    }).catch((e) => console.error('연습 기록 저장 실패', e));
+    return pendingSession.current;
+  }, [bump]);
 
   useEffect(() => {
     const onHide = () => {
@@ -289,9 +293,9 @@ export function Player() {
     return () => {
       document.removeEventListener('visibilitychange', onHide);
       window.removeEventListener('pagehide', flushPractice);
-      flushPractice().then(() => bump());
+      void flushPractice();
     };
-  }, [flushPractice, bump]);
+  }, [flushPractice]);
 
   const onLoopComplete = useCallback(() => {
     loopCountRef.current += 1;
@@ -372,7 +376,7 @@ export function Player() {
         const updated = { ...s, durationSec: Math.round(d) };
         songRef.current = updated;
         setSong(updated);
-        storeRef.current.upsertSong(updated).catch(console.error);
+        storeRef.current.updateSong(updated).catch(console.error);
       }
     });
     ws.on('timeupdate', (t) => {
@@ -825,13 +829,24 @@ export function Player() {
     const updated = { ...song, ...patch };
     setSong(updated);
     songRef.current = updated;
-    await store.upsertSong(updated);
+    await store.updateSong(updated);
   };
   const removeSong = async () => {
-    if (!song || !confirm(`‘${song.title}’을(를) 라이브러리에서 뺄까요?\n저장한 구간도 함께 삭제됩니다. 음원 파일은 지워지지 않아요.`)) return;
-    await store.deleteSong(song.id);
-    await forgetSongFile(song.fileName);
-    if (analysis) await deleteStems(analysis.fileHash);
+    if (deleting.current || !song || !confirm(`‘${song.title}’을(를) 라이브러리에서 뺄까요?\n저장한 구간도 함께 삭제됩니다. 음원 파일은 지워지지 않아요.`)) return;
+    wsRef.current?.pause();
+    // 마지막 세션까지 먼저 기록해야 삭제 시 곡 연결이 함께 해제된다.
+    const saved = flushPractice();
+    deleting.current = true;
+    try {
+      await saved;
+      await store.deleteSong(song.id);
+    } catch {
+      deleting.current = false;
+      alert('곡을 삭제하지 못했어요. 다시 시도해 주세요.');
+      return;
+    }
+    await forgetSongFile(song.fileName).catch(console.error);
+    if (analysis) await deleteStems(analysis.fileHash).catch(console.error);
     bump();
     navigate('/');
   };

@@ -1,4 +1,4 @@
-import { createStore, get, set, type UseStore } from 'idb-keyval';
+import { createStore, get, set, update, type UseStore } from 'idb-keyval';
 import type { BackupFile, DataStore, Lick, LoopSection, PracticeSession, QuizResult, Song, SongAnalysis } from './types';
 
 type Keyed = { id: string };
@@ -41,18 +41,22 @@ export class LocalStore implements DataStore {
   }
 
   async upsertSong(song: Song): Promise<void> {
-    await this.save('songs', upsertById(await this.rows<Song>('songs'), song));
+    await update<Song[]>('songs', (rows) => upsertById(rows ?? [], song), this.db);
+  }
+
+  async updateSong(song: Song): Promise<void> {
+    await update<Song[]>('songs', (rows) => (rows ?? []).map((s) => s.id === song.id ? song : s), this.db);
   }
 
   async deleteSong(id: string): Promise<void> {
-    await this.save('songs', (await this.rows<Song>('songs')).filter((s) => s.id !== id));
+    await update<Song[]>('songs', (rows) => (rows ?? []).filter((s) => s.id !== id), this.db);
     await this.save('loops', (await this.rows<LoopSection>('loops')).filter((l) => l.songId !== id));
     await this.save('analyses', (await this.rows<SongAnalysis>('analyses')).filter((a) => a.songId !== id));
     // 릭은 곡이 없어져도 남긴다 (타브는 그대로 쓸 수 있으니)
-    const licks = await this.rows<Lick>('licks');
-    await this.save('licks', licks.map((l) => (l.songId === id ? { ...l, songId: null, source: null } : l)));
-    const sessions = await this.rows<PracticeSession>('sessions');
-    await this.save('sessions', sessions.map((s) => (s.songId === id ? { ...s, songId: null } : s)));
+    await update<Lick[]>('licks', (rows) =>
+      (rows ?? []).map((l) => (l.songId === id ? { ...l, songId: null, source: null } : l)), this.db);
+    await update<PracticeSession[]>('sessions', (rows) =>
+      (rows ?? []).map((s) => (s.songId === id ? { ...s, songId: null } : s)), this.db);
   }
 
   async listLoops(songId: string): Promise<LoopSection[]> {
@@ -86,11 +90,11 @@ export class LocalStore implements DataStore {
   }
 
   async upsertLick(lick: Lick): Promise<void> {
-    await this.save('licks', upsertById(await this.rows<Lick>('licks'), lick));
+    await update<Lick[]>('licks', (rows) => upsertById(rows ?? [], lick), this.db);
   }
 
   async deleteLick(id: string): Promise<void> {
-    await this.save('licks', (await this.rows<Lick>('licks')).filter((l) => l.id !== id));
+    await update<Lick[]>('licks', (rows) => (rows ?? []).filter((l) => l.id !== id), this.db);
   }
 
   async addQuizResult(result: QuizResult): Promise<void> {
@@ -103,11 +107,16 @@ export class LocalStore implements DataStore {
   }
 
   async addSession(session: PracticeSession): Promise<void> {
-    await this.save('sessions', upsertById(await this.rows<PracticeSession>('sessions'), session));
+    await update<PracticeSession[]>('sessions', (rows) => upsertById(rows ?? [], session), this.db);
   }
 
-  async listSessionsSince(iso: string): Promise<PracticeSession[]> {
-    return (await this.rows<PracticeSession>('sessions')).filter((s) => s.startedAt >= iso);
+  async listSessionsSince(iso: string, before?: string): Promise<PracticeSession[]> {
+    const start = Date.parse(iso);
+    const end = before ? Date.parse(before) : Infinity;
+    return (await this.rows<PracticeSession>('sessions')).filter((s) => {
+      const t = Date.parse(s.startedAt);
+      return t >= start && t < end;
+    });
   }
 
   async exportAll(): Promise<BackupFile> {

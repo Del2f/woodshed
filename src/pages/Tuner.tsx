@@ -33,19 +33,38 @@ export function Tuner() {
   }, [prefs]);
 
   const start = useCallback(async () => {
+    stopRef.current();
+    let cancelled = false;
+    let stream: MediaStream | undefined;
+    let context: AudioContext | undefined;
+    let timer: number | undefined;
+    // 권한을 기다리는 동안 화면을 떠나거나 초기화가 중단돼도 정리한다.
+    const release = () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      stream?.getTracks().forEach((t) => t.stop());
+      context?.close().catch(() => undefined);
+      history.current = [];
+    };
+    stopRef.current = release;
     setMic('starting');
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
+      stream = await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
       });
+      if (cancelled) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
       const ctx = new AudioContext();
+      context = ctx;
       const src = ctx.createMediaStreamSource(stream);
       const analyser = ctx.createAnalyser();
       analyser.fftSize = 4096;
       src.connect(analyser);
       const buf = new Float32Array(analyser.fftSize);
       let silentFrames = 0;
-      const timer = window.setInterval(() => {
+      timer = window.setInterval(() => {
         analyser.getFloatTimeDomainData(buf);
         const f = detectPitch(buf, ctx.sampleRate);
         if (f === null) {
@@ -72,13 +91,11 @@ export function Tuner() {
           cents: Math.round((median - midi) * 100),
         });
       }, 50);
-      stopRef.current = () => {
-        window.clearInterval(timer);
-        stream.getTracks().forEach((t) => t.stop());
-        ctx.close().catch(() => undefined);
-      };
       setMic('on');
     } catch (e) {
+      if (cancelled) return;
+      release();
+      stopRef.current = () => undefined;
       setMic((e as DOMException).name === 'NotAllowedError' ? 'denied' : 'error');
     }
   }, []);

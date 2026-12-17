@@ -40,6 +40,24 @@ describe('LocalStore', () => {
     ]);
   });
 
+  it('삭제 뒤 늦은 플레이어 갱신이 곡을 되살리지 않는다', async () => {
+    const st = new LocalStore('late-update');
+    const original = song('a', '2026-10-01T00:00:00Z');
+    await st.upsertSong(original);
+    await st.updateSong({ ...original, bpm: 90 });
+    expect((await st.getSong('a'))?.bpm).toBe(90);
+    await st.deleteSong('a');
+    await st.updateSong(original);
+    expect(await st.getSong('a')).toBeNull();
+  });
+
+  it('동시에 쓴 서로 다른 릭이 모두 남는다', async () => {
+    const { newLick } = await import('../../features/licks/licks');
+    const st = new LocalStore('concurrent-licks');
+    await Promise.all([st.upsertLick(newLick({})), st.upsertLick(newLick({}))]);
+    expect(await st.listLicks()).toHaveLength(2);
+  });
+
   it('백업 내보내기 → 다른 저장소로 가져오기', async () => {
     const a = new LocalStore('t3');
     await a.upsertSong(song('x', '2026-10-01T00:00:00Z'));
