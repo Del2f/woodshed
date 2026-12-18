@@ -85,6 +85,8 @@ export interface LessonMeta {
   intro?: string;
   level?: Level;
   ready: boolean;
+  /** 레슨 화면 대신 따로 있는 화면으로 간다 (예: 리듬 읽기 게임) */
+  path?: string;
   blocks?: LessonBlock[];
 }
 
@@ -237,6 +239,13 @@ export const LESSONS: LessonMeta[] = [
     title: '메탈 스케일',
     summary: '하모닉 마이너, 프리지안 도미넌트, 디미니시드 — 어둡고 이국적인 소리의 정체.',
     topics: ['하모닉 마이너', '프리지안 도미넌트', '디미니시드'],
+  },
+
+  {
+    id: 'rhythm-reading', track: 'theory', n: 10, part: '리듬', ready: true, level: '입문', path: '/rhythm',
+    title: '리듬 읽기 게임',
+    summary: '악보의 리듬을 보고 박에 맞춰 탭. 4분음표부터 16분·갤럽·셋잇단까지 8단계, 음마다 빠름·느림을 알려 줘요.',
+    topics: ['박 세기', '8분·16분', '갤럽', '셋잇단', '게임'],
   },
 
   // ── 테크닉 ─────────────────────────

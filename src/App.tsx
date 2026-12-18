@@ -11,6 +11,7 @@ import { Review } from './pages/Review';
 import { TabEditor } from './pages/TabEditor';
 import { Tabs } from './pages/Tabs';
 import { Learn, Lesson } from './pages/Learn';
+import { Rhythm } from './pages/Rhythm';
 
 export function App() {
   return (
@@ -41,6 +42,7 @@ function Shell() {
           <Route path="/licks/review" element={<Review />} />
           <Route path="/learn" element={<Learn />} />
           <Route path="/learn/:lessonId" element={<Lesson />} />
+          <Route path="/rhythm" element={<Rhythm />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
